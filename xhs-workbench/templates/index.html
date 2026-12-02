@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>小红书采集工作台</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/workbench.css') }}" />
+</head>
+<body data-auto-refresh-minutes="{{ auto_refresh_minutes }}">
+  <!-- 顶部极简工作区导航栏 -->
+  <nav class="workspace-nav" aria-label="工作区导航">
+    <div class="workspace-nav-left">
+      <div class="workspace-brand">小红书采集工作台</div>
+      <div class="workspace-tabs" role="tablist" aria-label="工作模块">
+        <button class="workspace-tab active" data-view="notes" type="button" role="tab" aria-selected="true">笔记监控</button>
+        <button class="workspace-tab" data-view="accounts" type="button" role="tab" aria-selected="false">账号监控</button>
+        <button class="workspace-tab" data-view="search" type="button" role="tab" aria-selected="false">关键词采集</button>
+      </div>
+    </div>
+    <div class="workspace-nav-right">
+      <button class="nav-status-pill" id="navUpdateBtn" type="button" title="检测软件最新版本，有更新时自动下载安装">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        <span id="navUpdateText">检测更新</span>
+      </button>
+      <button class="nav-status-pill" id="navStatusPill" type="button" title="点击打开采集与登录设置">
+        <span class="nav-status-dot" id="navStatusDot"></span>
+        <span id="navStatusText">检查服务中…</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 主内容区：页面头(KPI) + 弹性表格卡 + 底部主从联动 Dock -->
+  <main>
+    <section class="head" id="pageHead"></section>
+
+    <div class="table-card">
+      <div class="toolbar" id="toolbar"></div>
+      <div class="kw-strip" id="kwStrip" hidden></div>
+      <div class="notice" id="notice" hidden></div>
+      <div id="content">
+        <div class="empty-cell">正在加载…</div>
+      </div>
+    </div>
+
+    <div class="dock-card" id="dockCard" hidden></div>
+  </main>
+
+  <!-- 1. 行操作宫格弹窗 -->
+  <div class="action-overlay" id="actionOverlay" hidden>
+    <section class="action-panel" role="dialog" aria-modal="true" aria-labelledby="actionTitle">
+      <div class="action-panel-head">
+        <div class="action-panel-copy">
+          <h2 id="actionTitle">操作</h2>
+          <p id="actionSubtitle">—</p>
+        </div>
+        <button class="action-close" id="actionClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="action-grid" id="actionGrid"></div>
+    </section>
+  </div>
+
+  <!-- 2. 添加监控 / 启动关键词采集弹窗 -->
+  <div class="action-overlay" id="addOverlay" hidden>
+    <section class="import-panel" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+      <div class="action-panel-head">
+        <div class="action-panel-copy">
+          <h2 id="addModalTitle">添加监控</h2>
+          <p id="addModalDesc">粘贴小红书分享口令或链接，系统自动解析并加入监控。</p>
+        </div>
+        <button class="action-close" id="addModalClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div style="margin-top:14px" id="addModalBody"></div>
+    </section>
+  </div>
+
+  <!-- 3. 导出格式选择弹窗 -->
+  <div class="action-overlay" id="exportOverlay" hidden>
+    <section class="export-panel" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+      <div class="action-panel-head">
+        <div class="action-panel-copy">
+          <h2 id="exportTitle">导出当前数据</h2>
+          <p id="exportDescription">导出当前模块下的完整数据，支持 Excel 与 CSV 两种格式。</p>
+        </div>
+        <button class="action-close" id="exportClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="export-summary" id="exportSummary">准备导出…</div>
+      <div class="export-actions">
+        <button class="export-format" id="exportXlsx" type="button">
+          <strong>Excel（.xlsx）</strong>
+          <small>适合继续筛选、排序和统计分析</small>
+        </button>
+        <button class="export-format" id="exportCsv" type="button">
+          <strong>CSV（.csv）</strong>
+          <small>UTF-8 编码，轻量通用易导入</small>
+        </button>
+      </div>
+      <div class="settings-actions">
+        <button class="btn" id="exportCancel" type="button">取消</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4. 全局采集与账号设置弹窗 -->
+  <div class="action-overlay" id="settingsOverlay" hidden>
+    <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="action-panel-head">
+        <div class="action-panel-copy">
+          <h2 id="settingsTitle">全局采集与账号设置</h2>
+          <p>管理小红书登录状态与账号 / 笔记后台自动巡检任务。</p>
+        </div>
+        <button class="action-close" id="settingsClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="settings-form">
+        <div class="settings-row">
+          <span class="settings-copy">
+            <strong>小红书账号登录</strong>
+            <small id="settingsLoginDesc">正在检测登录状态…</small>
+          </span>
+          <div style="display:flex;gap:6px">
+            <button class="btn primary" id="settingsLoginBtn" type="button" style="display:none">扫码登录</button>
+            <button class="btn danger" id="settingsLogoutBtn" type="button" style="display:none">退出登录</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-copy">
+            <strong>后台自动采集</strong>
+            <small id="settingsAutoDesc">开启后按周期自动刷新所有监控中的账号与笔记（关键词仅手动采集）</small>
+          </span>
+          <button class="btn" id="settingsToggleAutoBtn" type="button">开始采集</button>
+        </div>
+        <div class="settings-row" id="settingsDesktopRow" style="display:none">
+          <span class="settings-copy">
+            <strong>本地数据目录</strong>
+            <small id="settingsDataDirText">存储监控数据库、登录 Cookie 与运行日志</small>
+          </span>
+          <button class="btn" id="settingsOpenDataDirBtn" type="button">打开目录</button>
+        </div>
+        <div class="settings-row">
+          <span class="settings-copy">
+            <strong>软件版本与自动更新</strong>
+            <small id="settingsVersionText">当前版本：v1.0.0（有新版本时自动下载并安装）</small>
+          </span>
+          <button class="btn" id="settingsCheckUpdateBtn" type="button">检测更新</button>
+        </div>
+        <div class="settings-runtime" id="settingsRuntime">正在读取运行状态…</div>
+        <div class="settings-actions">
+          <button class="btn" id="settingsRefreshStatus" type="button">检测状态</button>
+          <button class="btn primary" id="settingsDone" type="button">完成</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 5. 扫码登录弹窗 -->
+  <div class="action-overlay" id="loginOverlay" hidden>
+    <section class="action-panel" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+      <div class="action-panel-head">
+        <div class="action-panel-copy">
+          <h2 id="loginModalTitle">扫码登录小红书</h2>
+          <p>使用小红书 App 扫一扫，登录成功后自动同步状态。</p>
+        </div>
+        <button class="action-close" id="loginClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="qr-wrap">
+        <div style="color:var(--ink3);font-size:12px" id="qrLoading">正在生成登录二维码…</div>
+        <img id="loginQr" alt="小红书登录二维码" style="display:none" />
+      </div>
+      <div class="qr-hint" id="loginHint">二维码加载中…</div>
+    </section>
+  </div>
+
+  <!-- 6. 确认弹窗 -->
+  <div class="action-overlay" id="confirmOverlay" hidden>
+    <section class="action-panel" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="action-panel-head">
+        <div class="action-panel-copy">
+          <h2 id="confirmTitle">确认操作</h2>
+          <p id="confirmMessage">确定执行此操作吗？</p>
+        </div>
+        <button class="action-close" id="confirmClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="settings-actions">
+        <button class="btn" id="confirmCancel" type="button">取消</button>
+        <button class="btn primary" id="confirmOk" type="button">确认</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 7. 程序内检测与自动更新弹窗 -->
+  <div class="action-overlay" id="updateOverlay" hidden>
+    <section class="action-panel" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+      <div class="action-panel-head">
+        <div class="action-panel-copy">
+          <h2 id="updateModalTitle">检测更新</h2>
+          <p id="updateModalSubtitle">正在连接 GitHub 获取最新版本信息…</p>
+        </div>
+        <button class="action-close" id="updateClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="update-box" id="updateBox">
+        <div class="update-status-text" id="updateStatusText">正在检测更新…</div>
+        <div class="update-progress-wrap" id="updateProgressWrap" hidden>
+          <div class="update-progress-track">
+            <div class="update-progress-fill" id="updateProgressFill" style="width:0%"></div>
+          </div>
+          <div class="update-progress-meta" id="updateProgressMeta">0%</div>
+        </div>
+        <pre class="update-notes" id="updateNotes" hidden></pre>
+      </div>
+      <div class="settings-actions" id="updateActions">
+        <button class="btn" id="updateOpenReleaseBtn" type="button" style="display:none">前往下载页</button>
+        <button class="btn" id="updateCancelBtn" type="button" style="display:none">取消更新</button>
+        <button class="btn primary" id="updateRetryBtn" type="button" style="display:none">重试更新</button>
+        <button class="btn" id="updateDoneBtn" type="button">关闭</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/workbench.js') }}"></script>
+</body>
+</html>

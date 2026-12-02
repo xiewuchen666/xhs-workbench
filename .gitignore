@@ -1,0 +1,31 @@
+# Python & 虚拟环境
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# 打包构建产物
+build/
+dist/
+release-artifacts/
+packaging/assets/icon.iconset/
+xiaohongshu-mcp-src/xiaohongshu-mcp
+xiaohongshu-mcp-src/xiaohongshu-mcp.exe
+*.exe~
+desktop/_build_meta.py
+
+# 本地运行时数据与敏感凭证（严禁上传至 GitHub）
+mcp-data/
+xhs-workbench/data/
+*.db
+*.db-journal
+*.db-wal
+*.log
+cookies.json
+
+# 系统与编辑器文件
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

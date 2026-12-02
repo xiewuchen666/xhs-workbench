@@ -1,0 +1,3 @@
+FROM xiaohongshu-mcp-searchfix:latest
+COPY app-linux /app/app
+RUN chmod +x /app/app
