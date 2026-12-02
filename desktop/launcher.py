@@ -671,7 +671,9 @@ def main() -> int:
         if tray_holder:
             tray_holder[0].dispose()
         cleanup()
-        if window_holder:
+        # Windows 下不再额外调用 window.destroy()，避免与外部关闭消息竞态触发 pywebview KeyError('master')；
+        # 托盘图标、MCP 进程树（含 Job Object 兜底）与 Flask 均已清理完毕，直接安全退出。
+        if not IS_WINDOWS and window_holder:
             try:
                 window_holder[0].destroy()
             except Exception as exc:  # noqa: BLE001
@@ -717,6 +719,7 @@ def main() -> int:
         icon_png=locate_asset_file("icon.png"),
         on_open_data_dir=lambda: api.open_data_dir(),
         on_quit=lambda: quit_application("用户点击退出程序"),
+        should_allow_close=allow_real_close.is_set,
         logger=logger,
     )
     tray_holder.append(tray)
@@ -727,8 +730,9 @@ def main() -> int:
     def on_closing() -> bool:
         if allow_real_close.is_set():
             return True
-        # Windows 最小化到系统托盘，macOS 收起到顶部状态栏且程序坞不显示
-        if tray.setup():
+        # Windows 端交由 TrayController 监听 WinForms FormClosing 按 CloseReason 精准拦截；
+        # macOS 端在此拦截窗口红叉关闭，收起到顶部状态栏并隐藏程序坞图标。
+        if IS_MACOS and tray.setup():
             tray.hide_to_tray()
             return False
         return True

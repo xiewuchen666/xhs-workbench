@@ -27,6 +27,7 @@ class TrayController:
         icon_png: Path | None,
         on_open_data_dir: Callable[[], None],
         on_quit: Callable[[], None],
+        should_allow_close: Callable[[], bool],
         logger: logging.Logger,
     ) -> None:
         self.window = window
@@ -34,6 +35,7 @@ class TrayController:
         self.icon_png = icon_png
         self.on_open_data_dir = on_open_data_dir
         self.on_quit = on_quit
+        self.should_allow_close = should_allow_close
         self.logger = logger
 
         self._initialized = False
@@ -155,6 +157,23 @@ class TrayController:
 
             notify.MouseClick += _on_mouse_click
             notify.MouseDoubleClick += lambda _s, _e: self._show_windows()
+
+            # 直接在 WinForms FormClosing 中按 CloseReason 精准区分：
+            # 仅拦截用户主动点关闭按钮（UserClosing）最小化到托盘；
+            # 安装器升级（Restart Manager / WindowsShutDown）、任务管理器或程序主动退出直接放行。
+            def _on_form_closing(_sender: Any, args: Any) -> None:
+                try:
+                    if self.should_allow_close():
+                        return
+                    if args.CloseReason == WinForms.CloseReason.UserClosing:
+                        args.Cancel = True
+                        self._hide_windows()
+                    else:
+                        threading.Thread(target=self.on_quit, daemon=True).start()
+                except Exception as exc:  # noqa: BLE001
+                    self.logger.warning("处理窗口关闭事件异常: %s", exc)
+
+            form.FormClosing += _on_form_closing
 
             self._win_menu = menu
             self._win_notify = notify
