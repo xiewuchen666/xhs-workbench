@@ -20,6 +20,7 @@ import requests
 import webview
 from werkzeug.serving import make_server
 
+from desktop.tray import TrayController
 from desktop.updater import AutoUpdater
 from desktop.version import APP_ID, APP_NAME, get_app_version
 
@@ -110,6 +111,23 @@ def pick_free_port(preferred: int) -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
+
+
+def locate_asset_file(filename: str) -> Path | None:
+    """
+    查找应用图标等打包静态资源（兼容源码运行与 PyInstaller 打包目录）。
+    """
+    root = get_project_root()
+    exe_dir = get_executable_dir()
+    candidates = [
+        root / "assets" / filename,
+        root / "packaging" / "assets" / filename,
+        exe_dir / "assets" / filename,
+    ]
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
 
 
 def locate_mcp_binary() -> Path | None:
@@ -644,9 +662,14 @@ def main() -> int:
     atexit.register(cleanup)
 
     window_holder: list[Any] = []
+    tray_holder: list[TrayController] = []
+    allow_real_close = threading.Event()
 
-    def request_exit_for_update() -> None:
-        logger.info("收到自动更新重启指令，正在关闭工作台以应用新版")
+    def quit_application(reason: str = "用户通过托盘/状态栏请求退出") -> None:
+        logger.info("正在退出应用：%s", reason)
+        allow_real_close.set()
+        if tray_holder:
+            tray_holder[0].dispose()
         cleanup()
         if window_holder:
             try:
@@ -654,6 +677,9 @@ def main() -> int:
             except Exception as exc:  # noqa: BLE001
                 logger.warning("销毁窗口时异常: %s", exc)
         os._exit(0)
+
+    def request_exit_for_update() -> None:
+        quit_application("收到自动更新重启指令")
 
     updater = AutoUpdater(
         exe_dir=get_executable_dir(),
@@ -685,9 +711,35 @@ def main() -> int:
     window_holder.append(window)
     api.bind_window(window)
 
-    def on_closed() -> None:
-        cleanup()
+    tray = TrayController(
+        window=window,
+        icon_ico=locate_asset_file("icon.ico"),
+        icon_png=locate_asset_file("icon.png"),
+        on_open_data_dir=lambda: api.open_data_dir(),
+        on_quit=lambda: quit_application("用户点击退出程序"),
+        logger=logger,
+    )
+    tray_holder.append(tray)
 
+    def on_shown() -> None:
+        tray.setup()
+
+    def on_closing() -> bool:
+        if allow_real_close.is_set():
+            return True
+        # Windows 最小化到系统托盘，macOS 收起到顶部状态栏且程序坞不显示
+        if tray.setup():
+            tray.hide_to_tray()
+            return False
+        return True
+
+    def on_closed() -> None:
+        if allow_real_close.is_set():
+            tray.dispose()
+            cleanup()
+
+    window.events.shown += on_shown
+    window.events.closing += on_closing
     window.events.closed += on_closed
 
     try:
@@ -695,6 +747,7 @@ def main() -> int:
         gui_backend = "edgechromium" if IS_WINDOWS else None
         webview.start(gui=gui_backend, debug=False)
     finally:
+        tray.dispose()
         cleanup()
 
     return 0

@@ -35,6 +35,8 @@ if not mcp_binary_path.is_file():
 datas = [
     (str(WORKBENCH_DIR / "templates"), "xhs-workbench/templates"),
     (str(WORKBENCH_DIR / "static"), "xhs-workbench/static"),
+    (str(ASSETS_DIR / "icon.ico"), "assets"),
+    (str(ASSETS_DIR / "icon.png"), "assets"),
 ]
 binaries = [
     (str(mcp_binary_path), "bin"),
@@ -44,6 +46,7 @@ hiddenimports = [
     "app",
     "desktop.version",
     "desktop.updater",
+    "desktop.tray",
     "desktop._build_meta",
     "flask",
     "jinja2",
