@@ -910,9 +910,9 @@ function renderNoteDock(note) {
         <div class="trend-head-right">
           <div class="trend-range-switch">
             ${[
-              ['24h', '24小时'],
-              ['7d', '近7天'],
-              ['30d', '近30天'],
+              ['24h', '24h'],
+              ['7d', '7天'],
+              ['30d', '30天'],
               ['all', '全部'],
             ]
               .map(
@@ -923,13 +923,15 @@ function renderNoteDock(note) {
               )
               .join('')}
           </div>
-          <div class="trend-summary-text" id="dockTrendSummary">加载趋势中…</div>
         </div>
       </div>
       <div class="trend-svg-container" id="dockTrendSvgWrap">
         <div style="height:100%;display:grid;place-items:center;color:var(--ink3);font-size:12px">正在加载走势图…</div>
       </div>
-      <div class="trend-note" id="dockTrendNote">横轴为采集快照时间点，鼠标悬停节点可查看精确互动读数。</div>
+      <div class="trend-foot">
+        <span class="trend-note" id="dockTrendNote">悬停节点查看精确读数</span>
+        <span class="trend-summary-text" id="dockTrendSummary">加载趋势中…</span>
+      </div>
     </div>`;
 
   $('#dockCopyBtn').onclick = () => copyText(note.note_url, '笔记链接已复制到剪贴板');

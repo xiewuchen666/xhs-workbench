@@ -1144,53 +1144,68 @@ tr.data-row.selected-row {
 
 .trend-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  margin-bottom: 10px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .trend-head-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 .trend-head-right {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
+  align-items: center;
+  justify-content: flex-end;
   margin-left: auto;
+  flex-shrink: 0;
 }
 
 .trend-title {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .trend-mode-switch {
   display: inline-flex;
-  gap: 6px;
+  align-items: center;
 }
 
 .trend-mode-btn {
-  height: 26px;
-  padding: 0 11px;
+  height: 25px;
+  padding: 0 9px;
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  font-size: 12px;
+  border-left: 0;
+  font-size: 11.5px;
   color: var(--ink2);
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.trend-mode-btn:first-child {
+  border-left: 1px solid var(--line);
+  border-radius: 4px 0 0 4px;
+}
+
+.trend-mode-btn:last-child {
+  border-radius: 0 4px 4px 0;
 }
 
 .trend-mode-btn.active {
   border-color: var(--red);
   color: var(--red);
   font-weight: 500;
+  position: relative;
+  z-index: 1;
 }
 
 .trend-range-switch {
@@ -1199,15 +1214,16 @@ tr.data-row.selected-row {
 }
 
 .trend-range-btn {
-  height: 26px;
-  min-width: 50px;
-  padding: 0 9px;
+  height: 25px;
+  min-width: 38px;
+  padding: 0 8px;
   background: #fff;
   border: 1px solid var(--line);
   border-left: 0;
   color: var(--ink2);
-  font-size: 12px;
+  font-size: 11.5px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .trend-range-btn:first-child {
@@ -1226,15 +1242,27 @@ tr.data-row.selected-row {
   z-index: 1;
 }
 
+.trend-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  min-width: 0;
+}
+
 .trend-summary-text {
   font-size: 11px;
   color: var(--ink2);
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .trend-svg-container {
   flex: none;
-  height: 142px;
+  height: 130px;
   width: 100%;
   position: relative;
   background: #fff;
@@ -1280,10 +1308,11 @@ tr.data-row.selected-row {
 }
 
 .trend-note {
-  margin-top: 6px;
   color: var(--ink3);
   font-size: 11px;
   line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* 账号新增笔记网格（在底部 Dock 右栏展示） */
@@ -1860,12 +1889,25 @@ tr.data-row.selected-row {
     font-size: 14px;
   }
   .trend-head {
-    gap: 6px 8px;
+    gap: 6px;
+  }
+  .trend-head-left {
+    gap: 6px;
+  }
+  .trend-title {
+    font-size: 12.5px;
   }
   .trend-mode-btn,
   .trend-range-btn {
-    padding: 0 7px;
-    min-width: 40px;
+    padding: 0 6px;
+    min-width: 30px;
+    height: 23px;
     font-size: 11px;
+  }
+  .trend-svg-container {
+    height: 116px;
+  }
+  .trend-note {
+    display: none;
   }
 }

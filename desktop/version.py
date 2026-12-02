@@ -5,7 +5,7 @@ import os
 APP_NAME = "小红书采集工作台"
 APP_ID = "XhsWorkbench"
 GITHUB_REPO = os.getenv("XHS_GITHUB_REPO", "xiewuchen666/xhs-workbench")
-DEFAULT_VERSION = "1.0.1"
+DEFAULT_VERSION = "1.0.2"
 
 
 def get_app_version() -> str:
