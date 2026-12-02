@@ -65,7 +65,8 @@ main {
   flex-direction: column;
   padding: 14px 18px 18px;
   gap: 12px;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 /* 自定义细滚动条 */
@@ -409,7 +410,7 @@ main {
   overflow: hidden;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
   flex: 1;
-  min-height: 0;
+  min-height: 220px;
 }
 
 .toolbar {
@@ -423,7 +424,9 @@ main {
 }
 
 .searchbox {
-  width: 248px;
+  width: 228px;
+  min-width: 150px;
+  flex: 0 1 228px;
   height: 32px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -1564,6 +1567,11 @@ tr.data-row.selected-row {
   color: var(--ink);
   cursor: pointer;
   font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  line-height: 1;
 }
 
 .btn:hover:not(:disabled) {
@@ -1773,22 +1781,91 @@ tr.data-row.selected-row {
   line-height: 1.55;
 }
 
-/* 响应式兜底 */
-@media (max-width: 1060px) {
-  .metrics-grid {
-    grid-template-columns: repeat(2, 1fr);
+/* 窄窗口紧凑自适应：始终保持 KPI 单行 4 列与底部 Dock 左右并排，不塌成上下两块 */
+@media (max-width: 1220px) {
+  main {
+    padding: 10px 14px 14px;
+    gap: 10px;
+  }
+  .metric-card {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .metric-icon-box {
+    width: 34px;
+    height: 34px;
+  }
+  .metric-content .val {
+    font-size: 19px;
   }
   .dock-card {
-    grid-template-columns: 1fr;
-    gap: 16px;
+    padding: 12px 14px;
   }
   .dock-detail {
-    padding-right: 0;
+    padding-right: 16px;
   }
   .dock-trend {
-    padding-left: 0;
-    padding-top: 14px;
-    border-left: 0;
-    border-top: 1px solid var(--line);
+    padding-left: 16px;
+  }
+  .dock-detail-body {
+    gap: 12px;
+  }
+  .dock-thumb {
+    width: 92px;
+    height: 92px;
+  }
+  .dock-metrics-grid {
+    margin-top: 10px;
+  }
+  .dock-metric-box {
+    padding: 0 7px;
+  }
+  .dock-metric-box b {
+    font-size: 16px;
+  }
+  .trend-svg-container {
+    height: 128px;
+  }
+}
+
+@media (max-width: 1120px) {
+  .toolbar {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .searchbox {
+    width: 168px;
+    min-width: 130px;
+    flex: 0 1 168px;
+    padding: 0 8px;
+  }
+  .selectbox {
+    padding: 0 6px;
+  }
+  .btn-tool {
+    padding: 0 8px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 960px) {
+  .dock-thumb {
+    width: 72px;
+    height: 72px;
+  }
+  .dock-metric-box small {
+    font-size: 11px;
+  }
+  .dock-metric-box b {
+    font-size: 14px;
+  }
+  .trend-head {
+    gap: 6px 8px;
+  }
+  .trend-mode-btn,
+  .trend-range-btn {
+    padding: 0 7px;
+    min-width: 40px;
+    font-size: 11px;
   }
 }

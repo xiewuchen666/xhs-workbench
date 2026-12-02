@@ -520,6 +520,53 @@ class DesktopApi:
             return {"ok": False, "error": str(exc)}
 
 
+def compute_window_geometry() -> tuple[int, int, tuple[int, int]]:
+    """
+    结合当前主屏逻辑分辨率计算初始窗口尺寸与最小尺寸，
+    避免 Windows 125%/150% DPI 缩放下最小高度顶满屏幕而无法自由拖拽缩放。
+    """
+    width, height = 1360, 840
+    try:
+        if IS_WINDOWS:
+            user32 = ctypes.windll.user32
+            try:
+                user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+            except (AttributeError, OSError):
+                pass
+            class RECT(ctypes.Structure):
+                _fields_ = [
+                    ("left", ctypes.c_long),
+                    ("top", ctypes.c_long),
+                    ("right", ctypes.c_long),
+                    ("bottom", ctypes.c_long),
+                ]
+            rect = RECT()
+            SPI_GETWORKAREA = 0x0030
+            if user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(rect), 0):
+                dpi = 96
+                try:
+                    dpi = max(96, int(user32.GetDpiForSystem()))
+                except (AttributeError, OSError):
+                    dpi = 96
+                scale = dpi / 96.0
+                work_w = int((rect.right - rect.left) / scale)
+                work_h = int((rect.bottom - rect.top) / scale)
+                width = min(1360, max(920, int(work_w * 0.88)))
+                height = min(840, max(620, int(work_h * 0.86)))
+        else:
+            screens = webview.screens
+            if screens:
+                sw, sh = int(screens[0].width), int(screens[0].height)
+                width = min(1360, max(920, int(sw * 0.86)))
+                height = min(840, max(620, int(sh * 0.84)))
+    except Exception:  # noqa: BLE001
+        pass
+
+    min_w = min(860, width)
+    min_h = min(560, height)
+    return width, height, (min_w, min_h)
+
+
 def load_workbench_module() -> Any:
     """
     在注入跨平台环境变量后动态导入工作台 Flask 模块，确保数据库与 MCP 地址生效。
@@ -620,13 +667,18 @@ def main() -> int:
         updater=updater,
         logger=logger,
     )
+    init_w, init_h, min_size = compute_window_geometry()
     window = webview.create_window(
         title=APP_NAME,
         url=workbench_base,
         js_api=api,
-        width=1400,
-        height=880,
-        min_size=(1060, 680),
+        width=init_w,
+        height=init_h,
+        min_size=min_size,
+        resizable=True,
+        # Windows 11 自带标准 Sizable 窗口阴影与四角拖拽热区；
+        # 关闭 pywebview 的 DwmExtendFrameIntoClientArea(shadow=True) 以避免阻挡对角拉伸命中区。
+        shadow=not IS_WINDOWS,
         background_color="#F5F6F8",
         text_select=True,
     )
