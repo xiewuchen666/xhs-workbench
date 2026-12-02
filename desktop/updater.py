@@ -190,7 +190,7 @@ class AutoUpdater:
             return {
                 "ok": False,
                 "current_version": self.current_version,
-                "error": f"无法连接 GitHub 检测更新：{exc}",
+                "error": f"无法连接更新服务器：{exc}",
             }
 
         if resp.status_code == 404:
@@ -199,13 +199,13 @@ class AutoUpdater:
                 "has_update": False,
                 "current_version": self.current_version,
                 "latest_version": self.current_version,
-                "message": "当前已是最新版本（仓库暂未发布更高版本）",
+                "message": "当前已是最新版本",
             }
         if resp.status_code != 200:
             return {
                 "ok": False,
                 "current_version": self.current_version,
-                "error": f"GitHub 返回状态码 {resp.status_code}，请稍后重试",
+                "error": f"更新服务返回异常（状态码 {resp.status_code}），请稍后重试",
             }
 
         data = resp.json()
@@ -321,7 +321,7 @@ class AutoUpdater:
             self._set_state(stage="installing", percent=100, message="正在应用更新并准备重启…")
             mode = info["install_mode"]
             if mode == "windows_setup":
-                self._apply_windows_setup(target_file)
+                self._apply_windows_setup(target_file, temp_dir)
             elif mode == "windows_portable":
                 self._apply_windows_portable(target_file, temp_dir)
             elif mode == "macos_dmg":
@@ -330,22 +330,47 @@ class AutoUpdater:
                 raise RuntimeError(f"不支持的自动安装模式: {mode}")
 
             # 稍作等待让前端收到 installing 状态后再关闭主进程
-            time.sleep(0.8)
+            time.sleep(0.6)
             self.on_request_exit()
         except Exception as exc:  # noqa: BLE001 - 更新线程顶层兜底上报前端
             self.logger.error("自动更新失败: %s", exc)
             self._set_state(stage="error", error=str(exc), message=f"更新失败：{exc}")
 
-    def _apply_windows_setup(self, installer_exe: Path) -> None:
-        self.logger.info("启动 Windows 静默更新安装器: %s", installer_exe)
+    def _apply_windows_setup(self, installer_exe: Path, temp_dir: Path) -> None:
+        """
+        通过轻量无黑框脚本先等待当前主进程完全退出并释放所有文件句柄，
+        再静默执行新版本 setup.exe，彻底避免覆盖安装时的文件占用报错，并在安装后清理临时文件。
+        """
+        pid = os.getpid()
+        script_path = temp_dir / "apply_setup_update.ps1"
+        script_body = f"""
+$ErrorActionPreference = "SilentlyContinue"
+$targetPid = {pid}
+for ($i = 0; $i -lt 60; $i++) {{
+    if (-not (Get-Process -Id $targetPid -ErrorAction SilentlyContinue)) {{ break }}
+    Start-Sleep -Milliseconds 300
+}}
+Start-Sleep -Milliseconds 600
+$installer = "{str(installer_exe)}"
+$proc = Start-Process -FilePath $installer -ArgumentList @("/SILENT", "/CLOSEAPPLICATIONS", "/NORESTART") -PassThru
+if ($proc) {{
+    $proc.WaitForExit()
+}}
+Start-Sleep -Seconds 2
+Remove-Item -Path "{str(temp_dir)}" -Recurse -Force -ErrorAction SilentlyContinue
+"""
+        script_path.write_text(script_body, encoding="utf-8")
+        self.logger.info("启动 Windows 静默更新调度脚本: %s (installer=%s)", script_path, installer_exe)
         subprocess.Popen(
             [
-                str(installer_exe),
-                "/SILENT",
-                "/CLOSEAPPLICATIONS",
-                "/RESTARTAPPLICATIONS",
-                "/NORESTART",
+                "powershell",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                str(script_path),
             ],
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
             close_fds=True,
         )
 

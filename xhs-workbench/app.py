@@ -1404,10 +1404,10 @@ def api_update_check():
             "has_update": False,
             "current_version": current_version,
             "latest_version": current_version,
-            "message": "当前已是最新版本（仓库暂未发布更高版本）",
+            "message": "当前已是最新版本",
         })
     if resp.status_code != 200:
-        return jsonify({"ok": False, "current_version": current_version, "error": f"GitHub 返回 {resp.status_code}"}), 502
+        return jsonify({"ok": False, "current_version": current_version, "error": f"更新服务返回异常（{resp.status_code}）"}), 502
 
     data = resp.json()
     latest = str(data.get("tag_name") or "").strip().lstrip("vV")

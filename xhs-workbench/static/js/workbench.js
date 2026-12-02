@@ -2772,6 +2772,20 @@ function closeUpdateModal() {
   $('#updateOverlay').hidden = true;
 }
 
+function cleanReleaseNotes(raw) {
+  const lines = String(raw || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => {
+      if (!line) return false;
+      if (/^\*\*Full Changelog\*\*/i.test(line)) return false;
+      if (/^Full Changelog:/i.test(line)) return false;
+      if (/^https?:\/\/github\.com\//i.test(line)) return false;
+      return true;
+    });
+  return lines.join('\n').trim();
+}
+
 function setUpdateModalUi({
   title = '检测更新',
   subtitle = '',
@@ -2787,7 +2801,14 @@ function setUpdateModalUi({
   showDone = true,
 }) {
   $('#updateModalTitle').textContent = title;
-  $('#updateModalSubtitle').textContent = subtitle;
+  const subEl = $('#updateModalSubtitle');
+  if (subtitle) {
+    subEl.textContent = subtitle;
+    subEl.hidden = false;
+  } else {
+    subEl.textContent = '';
+    subEl.hidden = true;
+  }
   const stEl = $('#updateStatusText');
   stEl.textContent = statusText;
   stEl.className = `update-status-text${statusTone ? ` ${statusTone}` : ''}`;
@@ -2797,10 +2818,12 @@ function setUpdateModalUi({
   $('#updateProgressMeta').textContent = progressMeta;
 
   const notesEl = $('#updateNotes');
-  if (notes) {
-    notesEl.textContent = notes;
+  const cleanedNotes = cleanReleaseNotes(notes);
+  if (cleanedNotes) {
+    notesEl.textContent = cleanedNotes;
     notesEl.hidden = false;
   } else {
+    notesEl.textContent = '';
     notesEl.hidden = true;
   }
 
@@ -2831,11 +2854,15 @@ async function pollDesktopUpdateProgress(info) {
         percent: pct,
         progressMeta: meta,
         notes: info.release_notes || '',
-        showOpenRelease: !!info.release_url,
+        showOpenRelease: false,
         showCancel: true,
         showDone: false,
       });
     } else if (st.stage === 'verifying' || st.stage === 'installing') {
+      if (st.stage === 'installing') {
+        // 即将关闭旧进程并拉起安装器，立即停止轮询避免退出瞬间报连接断开错误
+        stopUpdatePolling();
+      }
       setUpdateModalUi({
         title: `正在自动更新至 v${info.latest_version}`,
         subtitle: `当前 v${info.current_version} → 最新 v${info.latest_version}`,
@@ -2843,7 +2870,7 @@ async function pollDesktopUpdateProgress(info) {
         statusTone: 'ok',
         showProgress: true,
         percent: 100,
-        progressMeta: st.stage === 'verifying' ? '正在校验 SHA256…' : '即将关闭旧版本并自动启动新版…',
+        progressMeta: st.stage === 'verifying' ? '正在校验安装包完整性…' : '正在关闭旧版并自动完成安装…',
         notes: info.release_notes || '',
         showDone: false,
       });
@@ -2853,7 +2880,7 @@ async function pollDesktopUpdateProgress(info) {
         title: '已取消更新',
         subtitle: `最新版本：v${info.latest_version}`,
         statusText: '你已取消本次自动更新，可随时再次点击“检测更新”。',
-        showOpenRelease: !!info.release_url,
+        showOpenRelease: false,
         showRetry: true,
         showDone: true,
       });
@@ -2912,8 +2939,8 @@ async function triggerCheckUpdate() {
   stopUpdatePolling();
   setUpdateModalUi({
     title: '检测更新',
-    subtitle: '正在连接 GitHub 获取最新版本信息…',
-    statusText: '正在检查中，请稍候…',
+    subtitle: '',
+    statusText: '正在检查新版本，请稍候…',
     showDone: true,
   });
 
@@ -2928,8 +2955,8 @@ async function triggerCheckUpdate() {
   } catch (e) {
     setUpdateModalUi({
       title: '检测更新失败',
-      subtitle: '请检查网络连接后重试',
-      statusText: String(e.message || '无法连接到更新服务器'),
+      subtitle: '',
+      statusText: String(e.message || '无法连接到更新服务器，请检查网络后重试'),
       statusTone: 'err',
       showRetry: true,
       showDone: true,
@@ -2957,7 +2984,7 @@ async function triggerCheckUpdate() {
       subtitle: `当前版本 v${info.current_version}`,
       statusText: info.message || `当前 v${info.current_version} 已是最新版本，无需更新。`,
       statusTone: 'ok',
-      showOpenRelease: !!info.release_url,
+      showOpenRelease: false,
       showDone: true,
     });
     return;
@@ -2967,13 +2994,13 @@ async function triggerCheckUpdate() {
   if (info.can_auto_install) {
     setUpdateModalUi({
       title: `发现新版本 v${info.latest_version}`,
-      subtitle: `当前 v${info.current_version} → 最新 v${info.latest_version}，正在自动开始更新…`,
+      subtitle: `当前 v${info.current_version} → 最新 v${info.latest_version}`,
       statusText: '正在启动自动下载…',
       showProgress: true,
       percent: 2,
       progressMeta: info.asset_size ? `安装包大小约 ${fmtBytes(info.asset_size)}` : '准备下载…',
       notes: info.release_notes || '',
-      showOpenRelease: !!info.release_url,
+      showOpenRelease: false,
       showCancel: true,
       showDone: false,
     });
@@ -2986,8 +3013,8 @@ async function triggerCheckUpdate() {
     title: `发现新版本 v${info.latest_version}`,
     subtitle: `当前版本 v${info.current_version}`,
     statusText: info.is_frozen
-      ? '该版本未包含当前系统的自动安装包，请前往 Release 页面手动下载。'
-      : '当前为浏览器/源码开发模式，请前往 GitHub Release 下载桌面安装包以体验一键自动更新。',
+      ? '该版本未包含当前系统的自动安装包，请前往下载页手动安装。'
+      : '当前为网页/开发模式，请下载桌面安装包以体验一键自动更新。',
     notes: info.release_notes || '',
     showOpenRelease: !!info.release_url,
     showDone: true,
